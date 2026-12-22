@@ -32,5 +32,6 @@ services:
       CHAT_BASE_URL: ${CHAT_BASE_URL:-https://api.openai.com/v1}
       CHAT_MODEL: ${CHAT_MODEL:-gpt-4.1-mini}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+      HANDBOOK_ONLY: ${HANDBOOK_ONLY:-0}
 volumes:
   database:

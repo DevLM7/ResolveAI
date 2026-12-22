@@ -229,6 +229,22 @@ def test_handbook_fallback_on_provider_429(database, embeddings, monkeypatch, st
             assert data["citations"] == []
 
 
+def test_handbook_only_demo_without_provider_credentials(database, monkeypatch):
+    async def unexpected_provider_call(self, *args):
+        raise AssertionError("Handbook-only mode must not call the provider.")
+
+    monkeypatch.setattr(Provider, "chat", unexpected_provider_call)
+    monkeypatch.setattr(Provider, "embed", unexpected_provider_call)
+    settings = Settings(employee_id="E102", embedding_key="", chat_key="", handbook_only=True)
+    with TestClient(create_app(settings)) as client:
+        for _, question, expected in SCENARIOS:
+            if expected == "ticket":
+                continue
+            response = client.post("/api/chat", json={"message": question})
+            assert response.status_code == 200
+            assert response.json()["category"] == expected, question
+
+
 def test_initialization_and_role_boundaries(database):
     with psycopg.connect(**database_params("policy")) as conn:
         assert conn.execute("SELECT has_table_privilege(current_user, 'employees', 'SELECT')").fetchone() == (

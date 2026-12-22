@@ -17,6 +17,7 @@ The `db` service initializes PostgreSQL 17 with pgvector 0.8.2, creates scoped d
 | `DEMO_EMPLOYEE_ID` | Active seeded employee. Defaults to `E102`. |
 | `OPENAI_API_KEY`, `EMBEDDING_MODEL` | OpenAI embeddings. The default model is `text-embedding-3-small`. |
 | `CHAT_BASE_URL`, `CHAT_MODEL`, `CHAT_API_KEY` | Chat Completions endpoint, model and key. Defaults to OpenAI and `gpt-4.1-mini`. Enter a separate chat key for a custom endpoint. The endpoint must support JSON-object responses and `max_completion_tokens`. |
+| `HANDBOOK_ONLY` | Set to `1` for demos without model credentials. Policy answers use PostgreSQL full-text search and retain citations. The default is `0`, which enables semantic retrieval when model credentials are available. |
 | `DB_HOST`, `DB_PORT`, `DB_NAME` | Optional native runtime connection settings. Defaults are `127.0.0.1`, `5432`, and `resolveai`. Compose sets the host to `db`. |
 
 ## Architecture

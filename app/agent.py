@@ -120,6 +120,8 @@ def build_agent(settings: Settings, provider: Provider, index: PolicyIndex) -> C
             return {"route": "employee", "read_balance": True}
         if EMPLOYEE_DETAILS.search(message):
             return {"route": "employee"}
+        if settings.handbook_only:
+            return {"route": "handbook"}
         try:
             decision = await provider.chat(
                 "Classify the question as workplace HR/IT policy, outside, or unclear. A request for a possibly "
