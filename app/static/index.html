@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f7fc">
+  <title>ResolveAI · Workplace helpdesk</title>
+  <link rel="stylesheet" href="/static/style.css?v=2">
+  <script src="/static/chat.js?v=2" defer></script>
+</head>
+<body>
+  <aside class="sidebar" aria-label="Workspace">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span><span>Resolve<span>AI</span><small>Workplace helpdesk</small></span></div>
+    <button class="new-chat" id="new-chat" type="button"><span aria-hidden="true">＋</span> <span>New conversation</span></button>
+    <nav aria-label="Quick questions">
+      <h2>Quick questions</h2>
+      <button type="button" data-prompt="What are the hybrid work rules?"><span aria-hidden="true">↗</span> Hybrid work</button>
+      <button type="button" data-prompt="What health benefits are available?"><span aria-hidden="true">↗</span> Health benefits</button>
+      <button type="button" data-prompt="How do I request software access?"><span aria-hidden="true">↗</span> Software access</button>
+    </nav>
+    <div class="demo"><span class="demo-dot" aria-hidden="true"></span><div><strong>Demo workspace</strong><small>Fictional company data</small></div></div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div><h1>Helpdesk</h1><p>HR &amp; IT support</p></div>
+      <button type="button" id="voice" class="voice" aria-pressed="true"><span class="voice-icon" aria-hidden="true">◖))</span> <span id="voice-label">Voice on</span></button>
+    </header>
+    <section class="chat" id="chat" aria-label="Conversation">
+      <div class="welcome" id="welcome">
+        <div class="welcome-mark" aria-hidden="true">✦<span>✦</span></div>
+        <h2>How can I help today?</h2>
+        <p>Find a workplace policy, check your leave balance, or get help with an IT issue.</p>
+        <div class="suggestions">
+          <button type="button" data-prompt="What is the company's annual leave policy?">
+            <span class="tile-icon hr" aria-hidden="true">▤</span><span><strong>Annual leave policy</strong><small>Entitlement, requests and carryover</small></span><span class="arrow" aria-hidden="true">↗</span>
+          </button>
+          <button type="button" data-prompt="How many annual leave days do I have remaining?">
+            <span class="tile-icon hr" aria-hidden="true">▦</span><span><strong>My leave balance</strong><small>Check your remaining leave</small></span><span class="arrow" aria-hidden="true">↗</span>
+          </button>
+          <button type="button" data-prompt="How do I reset my company password?">
+            <span class="tile-icon it" aria-hidden="true">⌘</span><span><strong>Reset my password</strong><small>Recover access to your account</small></span><span class="arrow" aria-hidden="true">↗</span>
+          </button>
+          <button type="button" data-prompt="What should I do if the VPN is not connecting?">
+            <span class="tile-icon it" aria-hidden="true">◎</span><span><strong>Troubleshoot VPN</strong><small>Get connected or raise a ticket</small></span><span class="arrow" aria-hidden="true">↗</span>
+          </button>
+        </div>
+      </div>
+      <div class="messages" id="messages" role="log" aria-label="Messages" aria-live="polite"></div>
+    </section>
+    <footer class="composer-area">
+      <form id="composer" class="composer">
+        <label class="sr-only" for="message">Your workplace question</label>
+        <textarea id="message" name="message" rows="2" maxlength="2000" placeholder="Ask a workplace question…" required></textarea>
+        <div class="composer-actions">
+          <button type="button" id="microphone" class="mic" aria-label="Start recording" title="Start recording"><span class="mic-icon" aria-hidden="true"></span></button>
+          <button type="submit" id="send" class="send" aria-label="Send message" title="Send message"><span aria-hidden="true">↑</span></button>
+        </div>
+      </form>
+      <div class="microphone-control" id="microphone-options" hidden>
+        <label for="microphone-device">Microphone input</label>
+        <select id="microphone-device"><option value="">System default</option></select>
+      </div>
+      <div class="microphone-control" id="microphone-signal" hidden>
+        <label for="microphone-level">Input level</label>
+        <meter id="microphone-level" min="0" max="1" value="0"></meter>
+      </div>
+      <p id="composer-status" role="status">Enter to send · Shift + Enter for a new line</p>
+    </footer>
+  </main>
+</body>
+</html>
