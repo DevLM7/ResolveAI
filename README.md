@@ -1,6 +1,12 @@
 # ResolveAI
 
-ResolveAI is a local HR and IT helpdesk for the fictional company Lattice Harbor. It answers workplace questions with cited policy excerpts, reads the active demo employee’s leave balance, and creates HR or IT tickets in PostgreSQL. The same FastAPI endpoint handles typed questions and speech transcripts.
+ResolveAI is an HR and IT helpdesk for the fictional company Lattice Harbor. It answers workplace questions with cited policy excerpts, reads the active demo employee’s leave balance, and creates HR or IT tickets in PostgreSQL. The same FastAPI endpoint handles typed questions and speech transcripts.
+
+## Live demo
+
+[Open ResolveAI on Render](https://resolveai-74um.onrender.com/). The hosted demo uses cited handbook search, the real PostgreSQL-backed MCP server, and fictional employee data. The local setup below can enable semantic retrieval with model credentials. Render’s free web service can take a moment to wake up. The current free demo database is scheduled to expire on January 21, 2027.
+
+The hosted deployment passed the database health check, all ten scenarios below, and two VPN paraphrases. A browser check confirmed the troubleshooting answer and its expanded source citation. Browser microphone input was outside the hosted smoke test.
 
 ## Run locally
 
