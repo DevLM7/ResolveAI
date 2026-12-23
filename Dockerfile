@@ -12,4 +12,4 @@ COPY data data
 COPY tests tests
 USER resolveai
 EXPOSE 8000
-CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "if [ -n \"$RESOLVEAI_MIGRATION_DSN\" ]; then python -m app.migrate || exit 1; unset RESOLVEAI_MIGRATION_DSN; fi; exec python -m uvicorn app.main:app --host 0.0.0.0 --port 8000"]
