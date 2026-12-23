@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f5ee">
+  <title>ResolveAI · Account</title>
+  <link rel="stylesheet" href="/static/style.css?v=4">
+  <script src="/static/account.js?v=1" defer></script>
+</head>
+<body>
+  <main class="account-layout">
+    <div class="account-story">
+      <a class="brand" href="/login" aria-label="ResolveAI sign in">
+        <span class="brand-mark" aria-hidden="true">R<span></span></span><span>ResolveAI</span>
+      </a>
+      <div>
+        <h2>Workplace support, in one place.</h2>
+        <p>Ask about a policy, check your records, and track the requests you’ve sent to HR or IT.</p>
+      </div>
+    </div>
+    <section class="account-form-area" id="login-panel" aria-labelledby="login-title">
+      <h1 id="login-title">Sign in</h1>
+      <p>Open your ResolveAI workroom.</p>
+      <form class="account-form" id="login-form" method="post" action="/api/auth/login">
+        <label>Email address <input type="email" name="email" autocomplete="username" maxlength="254" required></label>
+        <label>Password <input type="password" name="password" autocomplete="current-password" maxlength="128" required></label>
+        <button class="primary" type="submit">Sign in</button>
+        <div class="account-feedback" role="status"></div>
+      </form>
+      <p class="account-switch">New to ResolveAI? <a href="/signup">Create an account</a></p>
+      <div class="demo-entry">
+        <button class="button" id="enter-demo" type="button">Explore the demo</button>
+        <small>Opens a shared workspace with fictional records.</small>
+      </div>
+    </section>
+    <section class="account-form-area" id="signup-panel" aria-labelledby="signup-title" hidden>
+      <h1 id="signup-title">Create an account</h1>
+      <p>Start with your own workroom and support requests.</p>
+      <form class="account-form" id="signup-form" method="post" action="/api/auth/signup">
+        <label>Display name <input type="text" name="name" autocomplete="name" minlength="2" maxlength="64" required></label>
+        <label>Email address <input type="email" name="email" autocomplete="username" maxlength="254" required></label>
+        <label>Password <input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" aria-describedby="password-help" required></label>
+        <small id="password-help">Use at least 12 characters.</small>
+        <button class="primary" type="submit">Create account</button>
+        <div class="account-feedback" role="status"></div>
+      </form>
+      <p class="account-switch">Already have an account? <a href="/login">Sign in</a></p>
+    </section>
+  </main>
+</body>
+</html>

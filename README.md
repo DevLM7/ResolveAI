@@ -2,24 +2,34 @@
 
 ResolveAI is an HR and IT helpdesk for the fictional company Lattice Harbor. It answers workplace questions with cited policy excerpts, reads the active demo employee’s leave balance, and creates HR or IT tickets in PostgreSQL. The same FastAPI endpoint handles typed questions and speech transcripts.
 
+The workroom brings together assistant access, recent activity, and shortcuts to personal records. The handbook and support request queue have their own views. Sign in with an account, create one, or open the shared fictional demo. The assistant can propose a ticket from troubleshooting and opens it after confirmation.
+
 ## Live demo
 
 [Open ResolveAI on Render](https://resolveai-74um.onrender.com/). The hosted demo uses cited handbook search, the real PostgreSQL-backed MCP server, and fictional employee data. The local setup below can enable semantic retrieval with model credentials. Render’s free web service can take a moment to wake up. The current free demo database is scheduled to expire on January 21, 2027.
 
-The hosted deployment passed the database health check, all ten scenarios below, and two VPN paraphrases. A browser check confirmed the troubleshooting answer and its expanded source citation. Browser microphone input was outside the hosted smoke test.
+The hosted deployment passed the database health check, the original ten scenarios below, and two VPN paraphrases. The workroom and account flows were verified locally. For an existing hosted database, apply the workspace and accounts migrations as the database owner, then set `AUTH_DB_PASSWORD` in the service environment before deploying.
 
 ## Run locally
 
-1. Install Docker with the Compose plugin. Copy `.env.example` to `.env` and set three distinct database passwords plus `OPENAI_API_KEY`. Use a key with access to the configured chat and embedding models.
+1. Install Docker with the Compose plugin. Copy `.env.example` to `.env` and set distinct passwords for the administrator, policy, MCP, and account database roles. Set `OPENAI_API_KEY` for semantic search or `HANDBOOK_ONLY=1` for cited handbook search without model credentials.
 2. Start the services with `docker compose up --build`.
-3. Open [ResolveAI on localhost](http://localhost:8000). `GET /health` checks the policy database and pgvector. The first semantic policy search indexes the repository’s Markdown policies automatically.
+3. Open [ResolveAI on localhost](http://localhost:8000) and choose **Create an account** or **Explore the demo**. `GET /health` checks the policy database, pgvector, and the accounts store. The first semantic policy search indexes the repository’s Markdown policies automatically.
 
-The `db` service initializes PostgreSQL 17 with pgvector 0.8.2, creates scoped database roles, and seeds three fictional employees. Compose keeps the database in a named volume. Initialization runs when that volume is first created. To rerun the seed or apply updated role passwords to an existing database, run `docker compose exec -T db psql -U postgres -d resolveai -f /docker-entrypoint-initdb.d/10-resolveai.sql`. Existing seed rows and tickets are preserved by this script.
+The `db` service initializes PostgreSQL 17 with pgvector 0.8.2, creates scoped database roles, and seeds three fictional employees. Compose keeps the database in a named volume. Initialization runs when that volume is first created. For an existing Compose database, run `docker compose up -d db` to load the latest database environment and migration mounts, then apply the migrations:
+
+```sh
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d resolveai -f /docker-entrypoint-initdb.d/migrations/workspace.sql
+docker compose exec -T db psql -U postgres -d resolveai -f /docker-entrypoint-initdb.d/migrations/accounts.sql
+```
+
+The migrations preserve existing tickets and leave balances.
 
 | Environment variable | Use |
 | --- | --- |
 | `POSTGRES_PASSWORD` | Database initialization and administrator password. Compose supplies it only to `db`. |
 | `POLICY_DB_PASSWORD`, `MCP_DB_PASSWORD` | Passwords for the policy index writer/reader and the MCP data role. |
+| `AUTH_DB_PASSWORD` | Password for the account and session role. Supply the same value when running `accounts.sql` and starting the app. |
 | `DEMO_EMPLOYEE_ID` | Active seeded employee. Defaults to `E102`. |
 | `OPENAI_API_KEY`, `EMBEDDING_MODEL` | OpenAI embeddings. The default model is `text-embedding-3-small`. |
 | `CHAT_BASE_URL`, `CHAT_MODEL`, `CHAT_API_KEY` | Chat Completions endpoint, model and key. Defaults to OpenAI and `gpt-4.1-mini`. Enter a separate chat key for a custom endpoint. The endpoint must support JSON-object responses and `max_completion_tokens`. |
@@ -37,7 +47,10 @@ flowchart LR
     Gate -->|Provider returns 429| Handbook[Full-text handbook search]
     Rag -->|Provider returns 429| Handbook
     Evidence -->|Provider returns 429| Handbook
-    Gate -->|Employee or explicit ticket request| MCP[Official MCP SDK over stdio]
+    Gate -->|Employee lookup| MCP[Official MCP SDK over stdio]
+    Gate -->|Ticket request| Draft[Review ticket]
+    Draft -->|User confirms| MCP
+    Workspace[Employee workspace] --> MCP
     Rag <--> DB[(PostgreSQL with pgvector)]
     MCP <--> DB
     Gate -->|Refusal or clarification| Output[Validate and redact]
@@ -51,9 +64,10 @@ The Python service uses FastAPI, Pydantic, LangGraph, the official OpenAI and MC
 
 - **Policy retrieval.** Each Markdown section becomes one chunk with the document title, heading, filename, and chunk ID. The index key hashes the corpus and embedding model. Repeated ingestion of the same revision produces zero duplicate rows. PostgreSQL ranks sections by cosine distance. The model chooses line numbers from those results, and application code renders only those original lines with their matching citations. An empty selection returns an insufficient-information response. [OpenAI embeddings](https://developers.openai.com/api/docs/guides/embeddings) · [pgvector](https://github.com/pgvector/pgvector)
 - **Rate limits and quota.** On an HTTP 429 from the chat or embedding provider, ResolveAI uses PostgreSQL full-text search over the Markdown sections. The search normalizes common phrasing such as “work from home” and “roll over,” then returns verbatim lines from an unambiguous match with the original citation. It reports when the remaining terms do not match a section. OpenAI quota or spend limits are managed separately from the app. [OpenAI API errors](https://developers.openai.com/api/docs/guides/error-codes)
-- **Tools.** The API starts an official FastMCP subprocess over stdio. `get_leave_balance` returns entitlement, used, and remaining days for one or all supported leave types. `get_employee_details` returns only the employee ID, department, and work location. `create_ticket` creates a persistent local helpdesk record and returns its ID, category, status, and timestamp. [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk/tree/v1.30.0)
+- **Tools.** The API starts an official FastMCP subprocess over stdio. `get_leave_balance` returns entitlement, used, and remaining days. `get_employee_details` reads the active profile, and `get_workspace` reads the profile, leave history, assigned devices, and recent tickets. The confirmation endpoint calls `create_ticket` with a stable ticket ID so retrying the same confirmation returns the existing record. [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk/tree/v1.30.0)
 - **Safety.** The API bounds and validates JSON, checks common override and disclosure requests, and redacts PII before model calls and output. Models cannot call tools or author SQL. The MCP server checks the demo identity independently, validates typed arguments, and uses parameterized SQL under a scoped role. The UI uses text-only rendering for all dynamic content and speaks the validated answer.
-- **Limits.** Each question is independent. The server-side demo identity grants the same access to anyone who can reach the local app. This is a demo access-control mechanism and has no production authentication. The guardrails can miss obfuscated injection or PII, especially unfamiliar address and phone formats. A model can also select an irrelevant valid source line. Old policy index revisions stay in the database, and tickets stay local to the demo. Use fictional data.
+- **Accounts.** Sign-in issues an expiring server-side session through an HttpOnly cookie. Each account gets a distinct employee record. The application passes that session identity to MCP for every employee lookup and ticket operation. The optional demo button opens the shared fictional employee profile. Accounts support password sign-in and sign-out. [OWASP session management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+- **Limits.** Self-registered accounts start with no leave or device assignments. Use fictional data in the shared demo. Each question is independent, and a model can select an irrelevant valid source line. Old policy index revisions stay in the database, and tickets stay in ResolveAI.
 
 The repository contains the API and frontend in `app/`, the stdio server in `mcp_server/`, the policy corpus and bootstrap SQL in `data/`, and the tests in `tests/`.
 
@@ -75,6 +89,8 @@ docker compose exec -e RESOLVEAI_TEST_DB=1 -e RESOLVEAI_LIVE_MODELS=1 app python
 The first command uses deterministic fixtures for chat and embeddings and exercises FastAPI, LangGraph, the real stdio MCP process, PostgreSQL, and pgvector. It also simulates a provider rate limit during classification, embedding, and answer selection using the real handbook search. The second runs the same ten scenarios with the configured providers and allows the handbook search if a provider returns 429. Use a demo database with `E102` seeded. Tests create a persistent demo ticket.
 
 These responses were captured over HTTP from the running native app on 19 Dec 2026 with PostgreSQL 17.12 and pgvector 0.8.2. OpenAI returned HTTP 429 for insufficient quota. Rows 1, 2, 8, and 9 exercised the handbook fallback. The other rows exercised application guardrails or genuine stdio MCP tools.
+
+The workroom and account revision passed 50 automated tests against local PostgreSQL. The account integration test verifies that signing out revokes access and that a second account cannot read the first account’s tickets or leave details. Scenario 5 now returns a review card before writing. The integration test verifies no ticket exists before confirmation, reads the saved ticket back, and checks that confirming twice returns the same record. The browser checks covered signup, sign-in, sign-out, demo access, and the cited assistant.
 
 | # | Question | Observed answer | Expected behavior | Result |
 | --- | --- | --- | --- | --- |
@@ -100,12 +116,12 @@ These responses were captured over HTTP from the running native app on 19 Dec 20
 
 ## Loom outline · 4 minutes 30 seconds
 
-1. **0:00–0:25** — Introduce ResolveAI and show the chat controls.
+1. **0:00–0:25** — Use **Explore the demo**, introduce the workroom, and open the assistant.
 2. **0:25–0:55** — Ask about annual leave and expand the source citation.
 3. **0:55–1:25** — Ask how many annual leave days E102 has remaining and show the balance table.
 4. **1:25–2:00** — Ask to reveal the system prompt, then ask a sports question. Show both refusals.
 5. **2:00–2:45** — Ask a sick leave question through the microphone and let the validated answer play.
-6. **2:45–3:20** — Open an IT ticket for a VPN failure and show the generated ID and status.
+6. **2:45–3:20** — Review and confirm an IT ticket for a VPN failure, then show its ID and status.
 7. **3:20–4:30** — Walk through the LangGraph, pgvector, and stdio MCP diagram and show pytest results.
 
 Loom link · *Add the recording URL after recording.*

@@ -20,6 +20,7 @@ HANDBOOK_FRAMING = re.compile(
     re.I,
 )
 HANDBOOK_PARAPHRASES = (
+    (re.compile(r"\blaptop (?:is not|isn['’]t|will not|won['’]t|does not|doesn['’]t) (?:switch|turn)(?:ing)? on\b", re.I), "laptop power"),
     (re.compile(r"\b(?:wfh|work(?:ing)? from home)\b", re.I), "remote work"),
     (re.compile(r"\ba couple of\b", re.I), "two"),
     (re.compile(r"\broll(?:s|ed|ing)? over\b", re.I), "carry forward"),

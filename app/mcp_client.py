@@ -11,7 +11,7 @@ from mcp.client.stdio import stdio_client
 
 from app.config import ServiceUnavailable, Settings
 
-Tool = Literal["get_leave_balance", "get_employee_details", "create_ticket"]
+Tool = Literal["get_leave_balance", "get_employee_details", "get_workspace", "create_ticket"]
 
 
 @asynccontextmanager
@@ -35,7 +35,7 @@ async def mcp_session(settings: Settings) -> AsyncIterator[ClientSession]:
 
 
 async def call_tool(settings: Settings, tool: Tool, arguments: dict[str, Any]) -> dict[str, Any]:
-    if tool not in {"get_leave_balance", "get_employee_details", "create_ticket"}:
+    if tool not in {"get_leave_balance", "get_employee_details", "get_workspace", "create_ticket"}:
         raise ServiceUnavailable("Unsupported tool.")
     try:
         async with asyncio.timeout(15), mcp_session(settings) as session:

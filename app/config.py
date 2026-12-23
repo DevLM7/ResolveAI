@@ -21,6 +21,7 @@ class Settings:
     )
     voice_model_dir: str = field(default_factory=lambda: os.getenv("VOICE_MODEL_DIR", ""))
     handbook_only: bool = field(default_factory=lambda: os.getenv("HANDBOOK_ONLY") == "1")
+    require_auth: bool = True
 
     def __post_init__(self) -> None:
         if not re.fullmatch(EMPLOYEE_ID_PATTERN, self.employee_id):

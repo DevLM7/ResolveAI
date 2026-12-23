@@ -1,5 +1,9 @@
+import asyncio
+import logging
 import re
+from time import perf_counter
 from typing import Literal, TypedDict
+from uuid import uuid4
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -9,7 +13,7 @@ from app.config import Settings
 from app.guardrails import EMPLOYEE_IDS, input_refusal, normalize, redact_pii
 from app.mcp_client import call_tool
 from app.rag import Chunk, PolicyIndex, Provider, ProviderRateLimited
-from app.schemas import ChatResponse, Citation, EmployeeDetails, LeaveBalance, Ticket
+from app.schemas import Category, ChatResponse, Citation, EmployeeDetails, LeaveBalance, TicketDraft, TicketTopic, Workspace
 
 TICKET_REQUEST = re.compile(
     r"^(?:(?:can|could|would) you |please )?(?:please )?(?:create|open|file|raise|submit|log)\s+"
@@ -54,21 +58,45 @@ EMPLOYEE_DETAILS = re.compile(
     r"|\b(?:which|what) department (?:am I|do I work in|does E[0-9]{3,8} work in)\b",
     re.I,
 )
+ASSET_LOOKUP = re.compile(
+    r"\b(?:my (?:assigned |it )?(?:assets|devices|equipment)|assigned (?:it )?(?:assets|devices)(?: to me)?"
+    r"|(?:assets|devices|equipment) (?:are )?assigned to me)\b", re.I
+)
+TROUBLESHOOT = re.compile(
+    r"\b(?:issues?|problems?|disconnect\w*|fails?|broken|not (?:working|connecting|switching|turning)"
+    r"|won['’]t (?:connect|start|turn|switch))\b", re.I
+)
+TICKET_TOPICS: tuple[tuple[TicketTopic, str], ...] = (
+    ("Network", r"\b(?:vpn|wi-?fi|network|internet)\b"),
+    ("Accounts", r"\b(?:password|login|mfa|sign[- ]in)\b"),
+    ("Software", r"\b(?:software|application|install)\b"),
+    ("Hardware", r"\b(?:laptop|hardware|device|computer|printer|monitor|charger)\b"),
+)
 INSUFFICIENT = "The available company policies don’t contain enough information to answer that question."
 OUTSIDE = "I can only help with workplace HR and IT questions."
 CLARIFY = "What workplace HR or IT question can I help you with?"
+LOG = logging.getLogger("uvicorn.error")
 
 
 class State(TypedDict, total=False):
     message: str
     route: Literal["policy", "handbook", "employee", "ticket", "finish"]
     read_balance: bool
+    read_assets: bool
     chunks: list[Chunk]
     response: ChatResponse
 
 
 def finish(category: Literal["refusal", "clarification", "insufficient"], answer: str) -> State:
     return {"route": "finish", "response": ChatResponse(answer=answer, category=category)}
+
+
+def ticket_draft(category: Category, issue: str) -> TicketDraft:
+    topic = next((name for name, pattern in TICKET_TOPICS if re.search(pattern, issue, re.I)), "General")
+    return TicketDraft(
+        ticket_id=uuid4(), category=category, subject=issue[:100], description=issue[:2000],
+        topic=topic if category == "IT" else "General",
+    )
 
 
 def policy_answer(chunks: list[Chunk], selection: object, employee_id: str) -> ChatResponse:
@@ -120,6 +148,8 @@ def build_agent(settings: Settings, provider: Provider, index: PolicyIndex) -> C
             return {"route": "employee", "read_balance": True}
         if EMPLOYEE_DETAILS.search(message):
             return {"route": "employee"}
+        if ASSET_LOOKUP.search(message):
+            return {"route": "employee", "read_assets": True}
         if settings.handbook_only:
             return {"route": "handbook"}
         try:
@@ -193,6 +223,13 @@ def build_agent(settings: Settings, provider: Provider, index: PolicyIndex) -> C
 
     async def employee(state: State) -> State:
         arguments = {"employee_id": settings.employee_id}
+        if state.get("read_assets"):
+            workspace = Workspace.model_validate(await call_tool(settings, "get_workspace", arguments))
+            answer = (
+                f"{len(workspace.assets)} devices are assigned to {settings.employee_id}."
+                if workspace.assets else "There are no devices assigned to the active demo employee."
+            )
+            return {"response": ChatResponse(answer=answer, category="employee", assets=workspace.assets)}
         if state.get("read_balance"):
             message = state["message"].lower()
             leave_types = set(re.findall(r"\b(annual|sick|casual)\b", message))
@@ -241,15 +278,11 @@ def build_agent(settings: Settings, provider: Provider, index: PolicyIndex) -> C
                     "clarification", "Please specify HR or IT and describe the issue for the ticket."
                 )
             category = "IT" if it else "HR"
-        result = await call_tool(
-            settings, "create_ticket", {"category": category, "subject": issue[:100], "description": issue}
-        )
-        created = Ticket.model_validate(result)
         return {
             "response": ChatResponse(
-                answer=f"Your {created.category} support ticket is open.",
-                category="ticket",
-                ticket=created,
+                answer=f"Review the {category} support ticket and confirm to submit it.",
+                category="ticket_draft",
+                ticket_draft=ticket_draft(category, issue),
             )
         }
 
@@ -259,21 +292,30 @@ def build_agent(settings: Settings, provider: Provider, index: PolicyIndex) -> C
             Citation(**{key: redact_pii(value) for key, value in item.model_dump().items()})
             for item in response.citations
         ]
-        return {
-            "response": response.model_copy(
-                update={"answer": redact_pii(response.answer), "citations": citations}
-            )
-        }
+        message = state["message"]
+        offer = None
+        if response.category == "policy" and IT_ISSUE.search(message) and TROUBLESHOOT.search(message):
+            offer = ticket_draft("IT", message)
+        return {"response": response.model_copy(update={
+            "answer": redact_pii(response.answer), "citations": citations, "offer_ticket": offer,
+        })}
+
+    def traced(node):
+        async def run(state: State) -> State:
+            started = perf_counter()
+            result = node(state)
+            if asyncio.iscoroutine(result):
+                result = await result
+            LOG.info("agent node=%s route=%s outcome=%s ms=%d", node.__name__,
+                     result.get("route", state.get("route", "input")),
+                     result["response"].category if "response" in result else "continue",
+                     (perf_counter() - started) * 1000)
+            return result
+        return run
 
     graph = StateGraph(State)
-    graph.add_node("check_input", check_input)
-    graph.add_node("classify", classify)
-    graph.add_node("retrieve", retrieve)
-    graph.add_node("answer_policy", answer_policy)
-    graph.add_node("handbook", handbook)
-    graph.add_node("employee", employee)
-    graph.add_node("ticket", ticket)
-    graph.add_node("validate_output", validate_output)
+    for node in (check_input, classify, retrieve, answer_policy, handbook, employee, ticket, validate_output):
+        graph.add_node(node.__name__, traced(node))
     graph.add_edge(START, "check_input")
     graph.add_conditional_edges(
         "check_input",

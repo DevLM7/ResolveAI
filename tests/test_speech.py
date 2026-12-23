@@ -8,13 +8,13 @@ AUDIO_HEADERS = {"Content-Type": "application/octet-stream"}
 
 
 def test_voice_assets_are_revalidated():
-    with TestClient(create_app()) as client:
-        assert client.get("/").headers["cache-control"] == "no-cache"
+    with TestClient(create_app(Settings(require_auth=False))) as client:
+        assert client.get("/").headers["cache-control"] == "no-store"
         assert client.get("/static/chat.js").headers["cache-control"] == "no-cache"
 
 
 def test_local_speech_is_optional():
-    with TestClient(create_app(Settings(voice_model_dir=""))) as client:
+    with TestClient(create_app(Settings(voice_model_dir="", require_auth=False))) as client:
         assert client.head("/api/transcribe").status_code == 404
         assert client.post("/api/transcribe").status_code == 404
 
@@ -31,7 +31,7 @@ def test_local_speech_validates_and_transcribes_audio(tmp_path, monkeypatch):
         return "how many sick leave days do i have left"
 
     monkeypatch.setattr(speech, "transcribe", recognize)
-    with TestClient(create_app(Settings(voice_model_dir=str(tmp_path)))) as client:
+    with TestClient(create_app(Settings(voice_model_dir=str(tmp_path), require_auth=False))) as client:
         assert client.head("/api/transcribe").status_code == 204
         assert client.post("/api/transcribe", json={}).status_code == 415
         assert client.post("/api/transcribe", content=pcm[:1], headers=AUDIO_HEADERS).status_code == 422

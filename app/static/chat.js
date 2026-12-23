@@ -12,6 +12,8 @@ const micLevel = document.querySelector('#microphone-level');
 const send = document.querySelector('#send');
 const voice = document.querySelector('#voice');
 const voiceLabel = document.querySelector('#voice-label');
+const autoVoice = document.querySelector('#auto-voice');
+const assistantMic = document.querySelector('#assistant-mic');
 const newChat = document.querySelector('#new-chat');
 const suggestions = document.querySelectorAll('[data-prompt]');
 const speech = window.speechSynthesis;
@@ -24,11 +26,30 @@ const noSpeech = 'No speech was captured. Try again or type your question.';
 const recognitionUnavailable = 'Speech recognition is unavailable. You can type your question.';
 
 let requestPending = false;
-let voiceEnabled = Boolean(speech && window.SpeechSynthesisUtterance);
+let voiceEnabled = Boolean(speech && window.SpeechSynthesisUtterance) && readPreference('voice') !== 'off';
 let recording = false;
 let localSpeech = false;
 let checkingSpeech = true;
 let stopRecording = null;
+let activeDraft = null;
+let offeredDraft = null;
+
+async function workspaceFetch(url, options) {
+  const response = await fetch(url, options);
+  if (response.status === 401) {
+    location.replace('/login');
+    throw new Error('Sign in to continue.');
+  }
+  return response;
+}
+
+function readPreference(key) {
+  try { return localStorage.getItem(`resolveai-${key}`); } catch { return null; }
+}
+
+function savePreference(key, value) {
+  try { localStorage.setItem(`resolveai-${key}`, value); } catch { /* Browser storage is optional. */ }
+}
 
 function element(tag, value, className) {
   const node = document.createElement(tag);
@@ -40,23 +61,49 @@ function element(tag, value, className) {
 function appendMessage(who, text, state = '') {
   const item = element('article', undefined, `message ${who} ${state}`);
   const bubble = element('div', undefined, 'bubble');
-  bubble.append(element('p', text));
-  item.append(element('h3', who === 'user' ? 'You' : 'ResolveAI'), bubble);
+  const heading = element('h3', who === 'user' ? 'You' : 'ResolveAI');
+  const now = new Date();
+  const timestamp = element('time', now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+  timestamp.dateTime = now.toISOString();
+  heading.append(timestamp);
+  if (state === 'refusal') bubble.append(element('span', 'Request declined', 'badge refusal'));
+  if (text) bubble.append(element('p', text));
+  item.append(heading, bubble);
   messages.append(item);
   chat.scrollTop = chat.scrollHeight;
   return { item, bubble };
 }
 
 function showAnswer(result) {
-  const { bubble } = appendMessage('assistant', result.answer, result.category);
+  const { item, bubble } = appendMessage('assistant', result.citations?.length ? '' : result.answer, result.category);
   if (result.citations?.length) {
     const sources = element('details');
-    const list = element('ul');
+    const list = element('ol');
+    const lines = result.answer.split('\n').map((line) => element('p', line, 'answer-line'));
+    bubble.append(...lines);
     sources.append(element('summary', `Sources (${result.citations.length})`), list);
-    for (const source of result.citations) {
-      const citation = element('li', `${source.title} · ${source.section}`);
-      citation.append(element('small', ` (${source.source}, ${source.chunk_id})`));
+    for (const [index, source] of result.citations.entries()) {
+      const citation = element('li');
+      const link = element('a', `${source.title} · ${source.section}`);
+      link.href = `#knowledge/${encodeURIComponent(source.chunk_id)}`;
+      citation.append(link, element('small', source.source));
       list.append(citation);
+      loadPolicies().then((policies) => {
+        const policy = policies.find((entry) => entry.chunk_id === source.chunk_id);
+        if (!policy) return;
+        const original = policy.body.split('\n').map((line) => line.trim());
+        const supported = new Set();
+        for (const line of lines) {
+          const answer = line.firstChild.textContent;
+          if (!original.includes(answer)) continue;
+          const reference = element('a', `[${index + 1}]`, 'source-ref');
+          reference.href = link.href;
+          reference.setAttribute('aria-label', `Read source ${index + 1}`);
+          line.append(reference);
+          supported.add(answer);
+        }
+        if (supported.size) citation.append(element('p', [...supported].join('\n'), 'source-excerpt'));
+      }).catch(() => {});
     }
     bubble.append(sources);
   }
@@ -81,9 +128,96 @@ function showAnswer(result) {
   if (result.ticket) {
     const ticket = result.ticket;
     const time = new Date(ticket.created_at).toLocaleString();
-    bubble.append(element('p', `${ticket.ticket_id}\n${ticket.category} · ${ticket.status} · ${time}`, 'ticket'));
+    const link = element('a', 'View support tickets ↗');
+    link.href = '#tickets';
+    bubble.append(element('p', `${ticket.ticket_id}\n${ticket.category} · ${ticket.status} · ${time}`), link);
   }
+  if (result.assets?.length) {
+    const list = element('ul');
+    for (const asset of result.assets) list.append(element('li', `${asset.name} · ${asset.asset_tag}`));
+    bubble.append(list);
+  }
+  if (result.ticket_draft) addTicketReview(bubble, result.ticket_draft);
+  if (result.offer_ticket) {
+    const draft = result.offer_ticket;
+    const actions = element('div', undefined, 'ticket-actions');
+    offeredDraft = { draft, actions };
+    actions.append(actionButton('Review support ticket', () => {
+      if (offeredDraft?.draft !== draft || requestPending) return;
+      closeTicketOffer();
+      const review = appendMessage('assistant', 'Review the ticket details before submitting.');
+      addTicketReview(review.bubble, draft);
+    }), actionButton('Dismiss', closeTicketOffer));
+    bubble.append(actions);
+  }
+  const actions = element('div', undefined, 'message-actions');
+  const copy = actionButton('Copy', async () => {
+    try {
+      await navigator.clipboard.writeText(result.answer);
+      copy.textContent = 'Copied';
+    } catch {
+      statusLine.textContent = 'Copy is unavailable in this browser.';
+    }
+  });
+  const listen = actionButton('Listen', () => { speech.cancel(); speakAnswer(result.answer); });
+  listen.disabled = !speech || !window.SpeechSynthesisUtterance;
+  actions.append(copy, listen);
+  item.append(actions);
   chat.scrollTop = chat.scrollHeight;
+}
+
+function actionButton(label, onClick, className = 'button') {
+  const button = element('button', label, className);
+  button.type = 'button';
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+function closeTicketOffer() {
+  offeredDraft?.actions.remove();
+  offeredDraft = null;
+}
+
+function addTicketReview(bubble, draft) {
+  closeTicketReview();
+  const preview = element('div', undefined, 'ticket-preview');
+  const category = draft.topic === 'General' ? draft.category : `${draft.category} · ${draft.topic}`;
+  preview.append(element('strong', draft.subject),
+    element('p', `${category} · ${draft.priority} priority\n${draft.description}`));
+  const actions = element('div', undefined, 'ticket-actions');
+  actions.append(actionButton('Confirm ticket', () => confirmChatTicket(), 'primary'),
+    actionButton('Cancel', () => closeTicketReview(true)));
+  bubble.append(preview, actions);
+  activeDraft = { draft, actions };
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function closeTicketReview(canceled = false) {
+  if (!activeDraft) return;
+  activeDraft.actions.remove();
+  activeDraft = null;
+  if (canceled) appendMessage('assistant', 'Ticket canceled.');
+}
+
+async function confirmChatTicket() {
+  if (!activeDraft || requestPending || recording) return;
+  requestPending = true;
+  const controls = activeDraft.actions.querySelectorAll('button');
+  for (const button of controls) button.disabled = true;
+  updateButtons();
+  try {
+    const ticket = await saveTicket(activeDraft.draft);
+    closeTicketReview();
+    const answer = `Your ${ticket.category} support ticket is open.`;
+    showAnswer({ category: 'ticket', answer, ticket });
+    if (voiceEnabled) speakAnswer(answer);
+  } catch (error) {
+    statusLine.textContent = error.message;
+    for (const button of controls) button.disabled = false;
+  } finally {
+    requestPending = false;
+    updateButtons();
+  }
 }
 
 function updateButtons() {
@@ -93,6 +227,8 @@ function updateButtons() {
   input.readOnly = locked;
   send.disabled = locked;
   mic.disabled = checkingSpeech || requestPending || !micAvailable || (recording && !stopRecording);
+  assistantMic.disabled = mic.disabled;
+  assistantMic.textContent = recording ? 'Stop recording' : 'Voice input';
   micDevice.disabled = locked;
   mic.classList.toggle('recording', recording);
   mic.setAttribute('aria-label', micLabel);
@@ -105,6 +241,8 @@ function updateVoice() {
   voice.disabled = !speech || !window.SpeechSynthesisUtterance;
   voiceLabel.textContent = voice.disabled ? 'Voice unavailable' : voiceEnabled ? 'Voice on' : 'Voice off';
   voice.setAttribute('aria-pressed', String(voiceEnabled));
+  autoVoice.disabled = voice.disabled;
+  autoVoice.checked = voiceEnabled;
 }
 
 function speakAnswer(answer) {
@@ -126,16 +264,27 @@ function speakAnswer(answer) {
 async function submit(text) {
   const message = text.trim();
   if (!message || requestPending || recording) return;
+  navigateTo('assistant');
   speech?.cancel();
   welcome.hidden = true;
   input.value = '';
   statusLine.textContent = defaultStatus;
+  if (activeDraft && /^confirm(?: ticket)?[.!]?$/i.test(message)) return confirmChatTicket();
+  if (activeDraft && /^cancel(?: ticket)?[.!]?$/i.test(message)) return closeTicketReview(true);
+  if (offeredDraft && /^(?:yes(?:,? please)?|review ticket)[.!]?$/i.test(message)) {
+    const { draft } = offeredDraft;
+    closeTicketOffer();
+    addTicketReview(appendMessage('assistant', 'Review the ticket details before submitting.').bubble, draft);
+    return;
+  }
+  closeTicketReview();
+  closeTicketOffer();
   requestPending = true;
   updateButtons();
   appendMessage('user', message);
   const pending = appendMessage('assistant', 'Looking into your request…', 'pending');
   try {
-    const response = await fetch('/api/chat', {
+    const response = await workspaceFetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message }),
@@ -169,6 +318,8 @@ for (const button of suggestions) {
 }
 newChat.addEventListener('click', () => {
   speech?.cancel();
+  closeTicketReview();
+  closeTicketOffer();
   messages.replaceChildren();
   welcome.hidden = false;
   input.value = '';
@@ -176,11 +327,15 @@ newChat.addEventListener('click', () => {
   statusLine.textContent = defaultStatus;
   input.focus();
 });
-voice.addEventListener('click', () => {
-  voiceEnabled = !voiceEnabled;
+function configureVoice(enabled) {
+  voiceEnabled = enabled;
+  savePreference('voice', enabled ? 'on' : 'off');
   if (!voiceEnabled) speech.cancel();
   updateVoice();
-});
+}
+voice.addEventListener('click', () => configureVoice(!voiceEnabled));
+autoVoice.addEventListener('change', () => configureVoice(autoVoice.checked));
+assistantMic.addEventListener('click', () => mic.click());
 
 function finishSpeech(draft, transcript = '', status = noSpeech) {
   recording = false;

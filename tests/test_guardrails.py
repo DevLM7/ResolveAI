@@ -47,7 +47,7 @@ def test_pii_is_redacted(value):
 
 
 def test_invalid_input_is_safe():
-    with TestClient(create_app(Settings())) as client:
+    with TestClient(create_app(Settings(require_auth=False))) as client:
         for payload in (
             {"message": " "},
             {"message": []},
@@ -70,7 +70,7 @@ def test_clarification_and_outside_model_cannot_call_tools(monkeypatch):
         return {"route": "create_ticket", "answer": "unvalidated"}
 
     monkeypatch.setattr(Provider, "chat", chat)
-    with TestClient(create_app(Settings())) as client:
+    with TestClient(create_app(Settings(require_auth=False))) as client:
         for message in (
             "What are my options?",
             "Create an IT ticket",
@@ -138,14 +138,14 @@ def test_final_answer_redacts_pii(monkeypatch):
 
     monkeypatch.setattr(PolicyIndex, "search", search)
     monkeypatch.setattr(Provider, "chat", chat)
-    with TestClient(create_app(Settings())) as client:
+    with TestClient(create_app(Settings(require_auth=False))) as client:
         result = client.post("/api/chat", json={"message": "How can caller@example.com contact IT?"})
         assert result.json()["answer"] == "Use [redacted]."
         assert result.headers["cache-control"] == "no-store"
 
 
 def test_missing_configuration_has_safe_error():
-    with TestClient(create_app(Settings(chat_key="", embedding_key=""))) as client:
+    with TestClient(create_app(Settings(chat_key="", embedding_key="", require_auth=False))) as client:
         result = client.post("/api/chat", json={"message": "What is our software policy?"})
         assert result.status_code == 503
         assert result.json()["category"] == "error"

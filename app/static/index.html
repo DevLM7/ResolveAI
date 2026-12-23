@@ -3,69 +3,175 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f8f7fc">
-  <title>ResolveAI · Workplace helpdesk</title>
-  <link rel="stylesheet" href="/static/style.css?v=2">
-  <script src="/static/chat.js?v=2" defer></script>
+  <meta name="theme-color" content="#f8f5ee">
+  <title>ResolveAI · Workroom</title>
+  <link rel="stylesheet" href="/static/style.css?v=4">
+  <script src="/static/chat.js?v=4" defer></script>
+  <script src="/static/workspace.js?v=4" defer></script>
 </head>
 <body>
-  <aside class="sidebar" aria-label="Workspace">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span><span>Resolve<span>AI</span><small>Workplace helpdesk</small></span></div>
-    <button class="new-chat" id="new-chat" type="button"><span aria-hidden="true">＋</span> <span>New conversation</span></button>
-    <nav aria-label="Quick questions">
-      <h2>Quick questions</h2>
-      <button type="button" data-prompt="What are the hybrid work rules?"><span aria-hidden="true">↗</span> Hybrid work</button>
-      <button type="button" data-prompt="What health benefits are available?"><span aria-hidden="true">↗</span> Health benefits</button>
-      <button type="button" data-prompt="How do I request software access?"><span aria-hidden="true">↗</span> Software access</button>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="app-header">
+    <a class="brand" href="#overview" aria-label="ResolveAI workroom">
+      <span class="brand-mark" aria-hidden="true">R<span></span></span>
+      <span>ResolveAI</span>
+    </a>
+    <button class="workspace-menu button" id="workspace-menu" type="button" aria-expanded="false" aria-controls="workspace-navigation">Menu</button>
+    <nav id="workspace-navigation" aria-label="Workspace navigation">
+      <a href="#overview" data-page="overview" aria-current="page">Workroom</a>
+      <a href="#assistant" data-page="assistant">Ask ResolveAI</a>
+      <a href="#knowledge" data-page="knowledge">Handbook</a>
+      <a href="#tickets" data-page="tickets">Requests</a>
     </nav>
-    <div class="demo"><span class="demo-dot" aria-hidden="true"></span><div><strong>Demo workspace</strong><small>Fictional company data</small></div></div>
-  </aside>
-  <main class="main">
-    <header class="topbar">
-      <div><h1>Helpdesk</h1><p>HR &amp; IT support</p></div>
-      <button type="button" id="voice" class="voice" aria-pressed="true"><span class="voice-icon" aria-hidden="true">◖))</span> <span id="voice-label">Voice on</span></button>
-    </header>
-    <section class="chat" id="chat" aria-label="Conversation">
-      <div class="welcome" id="welcome">
-        <div class="welcome-mark" aria-hidden="true">✦<span>✦</span></div>
-        <h2>How can I help today?</h2>
-        <p>Find a workplace policy, check your leave balance, or get help with an IT issue.</p>
-        <div class="suggestions">
-          <button type="button" data-prompt="What is the company's annual leave policy?">
-            <span class="tile-icon hr" aria-hidden="true">▤</span><span><strong>Annual leave policy</strong><small>Entitlement, requests and carryover</small></span><span class="arrow" aria-hidden="true">↗</span>
-          </button>
-          <button type="button" data-prompt="How many annual leave days do I have remaining?">
-            <span class="tile-icon hr" aria-hidden="true">▦</span><span><strong>My leave balance</strong><small>Check your remaining leave</small></span><span class="arrow" aria-hidden="true">↗</span>
-          </button>
-          <button type="button" data-prompt="How do I reset my company password?">
-            <span class="tile-icon it" aria-hidden="true">⌘</span><span><strong>Reset my password</strong><small>Recover access to your account</small></span><span class="arrow" aria-hidden="true">↗</span>
-          </button>
-          <button type="button" data-prompt="What should I do if the VPN is not connecting?">
-            <span class="tile-icon it" aria-hidden="true">◎</span><span><strong>Troubleshoot VPN</strong><small>Get connected or raise a ticket</small></span><span class="arrow" aria-hidden="true">↗</span>
-          </button>
+    <a class="account-link" id="account-link" href="#settings" aria-label="My account">
+      <span class="avatar" id="account-avatar" aria-hidden="true">LH</span>
+      <span id="account-name">My account</span>
+    </a>
+  </header>
+
+  <main class="main" id="main">
+    <nav class="account-nav" id="account-nav" aria-label="My account navigation" hidden>
+      <a href="#settings" data-page="settings">Profile &amp; settings</a>
+      <a href="#leave" data-page="leave">Leave &amp; time off</a>
+      <a href="#assets" data-page="assets">My equipment</a>
+    </nav>
+    <span id="page-title" class="sr-only" aria-live="polite">Workroom</span>
+
+    <section class="page" id="page-overview" aria-labelledby="overview-title">
+      <div class="page-inner">
+        <div class="workroom-heading">
+          <div><p class="workroom-org">Lattice Harbor <span aria-hidden="true">/</span> Workplace services</p>
+            <h1 id="overview-title">Your workroom</h1>
+          </div>
+          <div class="workroom-meta"><time id="today"></time><span id="workspace-context" hidden>Demo workspace</span></div>
         </div>
+        <div class="workroom-grid">
+          <section class="request-desk" aria-label="Ask ResolveAI">
+            <p class="desk-label">Ask ResolveAI</p>
+            <h2>Start with a question.</h2>
+            <p class="desk-description">Get an answer from the employee handbook or find help with an IT issue.</p>
+            <form id="quick-form" class="quick-form">
+              <label class="sr-only" for="quick-message">Ask ResolveAI</label>
+              <input id="quick-message" type="text" maxlength="2000" placeholder="What do you need help with?" required>
+              <button class="primary" type="submit">Ask <span aria-hidden="true">↗</span></button>
+            </form>
+            <div class="prompt-chips">
+              <button data-prompt="Can employees work from home?" type="button">Hybrid work</button>
+              <button data-prompt="How many leave days do I have remaining?" type="button">Leave balance</button>
+              <button data-prompt="What should I do if the VPN is not connecting?" type="button">VPN trouble</button>
+            </div>
+            <a class="desk-link" href="#knowledge">Browse the handbook <span aria-hidden="true">↗</span></a>
+          </section>
+          <section class="workroom-activity" aria-labelledby="activity-title">
+            <div class="section-heading"><h2 id="activity-title">Activity</h2><a href="#tickets">All requests ↗</a></div>
+            <div id="activity"></div>
+            <button class="button" id="workroom-ticket" type="button">＋ Start a request</button>
+          </section>
+        </div>
+        <p class="data-status" id="workspace-status" role="status">Loading workspace…</p>
+        <button class="button" id="workspace-retry" type="button" hidden>Retry workspace</button>
+        <section class="records-strip" aria-labelledby="records-title">
+          <h2 id="records-title">My records</h2>
+          <div class="record-links">
+            <a href="#leave"><span class="record-title">Leave &amp; time off</span><small id="overview-leave"></small><span class="record-arrow" aria-hidden="true">↗</span></a>
+            <a href="#assets"><span class="record-title">Equipment</span><small id="overview-assets"></small><span class="record-arrow" aria-hidden="true">↗</span></a>
+            <a href="#tickets"><span class="record-title">Support requests</span><small id="overview-tickets"></small><span class="record-arrow" aria-hidden="true">↗</span></a>
+          </div>
+        </section>
       </div>
-      <div class="messages" id="messages" role="log" aria-label="Messages" aria-live="polite"></div>
     </section>
-    <footer class="composer-area">
-      <form id="composer" class="composer">
-        <label class="sr-only" for="message">Your workplace question</label>
-        <textarea id="message" name="message" rows="2" maxlength="2000" placeholder="Ask a workplace question…" required></textarea>
-        <div class="composer-actions">
-          <button type="button" id="microphone" class="mic" aria-label="Start recording" title="Start recording"><span class="mic-icon" aria-hidden="true"></span></button>
-          <button type="submit" id="send" class="send" aria-label="Send message" title="Send message"><span aria-hidden="true">↑</span></button>
+
+    <section class="page assistant-page" id="page-assistant" aria-label="Assistant" hidden>
+      <div class="assistant-toolbar">
+        <div><h1>Helpdesk assistant</h1><p id="model-mode">HR and IT support</p></div>
+        <div class="toolbar-actions">
+          <button type="button" class="button" id="assistant-mic" aria-label="Use voice input"><span aria-hidden="true">◉</span> Voice input</button>
+          <button type="button" class="button" id="voice" aria-pressed="true"><span aria-hidden="true">◖))</span> <span id="voice-label">Voice on</span></button>
+          <button type="button" class="button" id="new-chat">Clear chat</button>
         </div>
-      </form>
-      <div class="microphone-control" id="microphone-options" hidden>
-        <label for="microphone-device">Microphone input</label>
-        <select id="microphone-device"><option value="">System default</option></select>
       </div>
-      <div class="microphone-control" id="microphone-signal" hidden>
-        <label for="microphone-level">Input level</label>
-        <meter id="microphone-level" min="0" max="1" value="0"></meter>
+      <section class="chat" id="chat" aria-label="Conversation">
+        <div class="welcome" id="welcome">
+          <div class="welcome-mark" aria-hidden="true">✳</div>
+          <h2>Ask ResolveAI</h2>
+          <p>Find the right policy, check your leave, or get help with a device.</p>
+          <div class="suggestions">
+            <button type="button" data-prompt="What is the company's annual leave policy?">Annual leave policy <span>↗</span></button>
+            <button type="button" data-prompt="How many annual leave days do I have remaining?">My leave balance <span>↗</span></button>
+            <button type="button" data-prompt="How do I reset my company password?">Password reset <span>↗</span></button>
+            <button type="button" data-prompt="What should I do if the VPN is not connecting?">VPN troubleshooting <span>↗</span></button>
+          </div>
+        </div>
+        <div class="messages" id="messages" role="log" aria-label="Messages" aria-live="polite"></div>
+      </section>
+      <footer class="composer-area">
+        <form id="composer" class="composer">
+          <label class="sr-only" for="message">Your workplace question</label>
+          <textarea id="message" name="message" rows="1" maxlength="2000" placeholder="Ask a workplace question…" required></textarea>
+          <button type="button" id="microphone" class="button mic" aria-label="Start recording" title="Start recording"><span class="mic-icon" aria-hidden="true"></span></button>
+          <button type="submit" id="send" class="primary send" aria-label="Send message" title="Send message">↑</button>
+        </form>
+        <div class="microphone-control" id="microphone-options" hidden>
+          <label for="microphone-device">Microphone input</label>
+          <select id="microphone-device"><option value="">System default</option></select>
+        </div>
+        <div class="microphone-control" id="microphone-signal" hidden>
+          <label for="microphone-level">Input level</label>
+          <meter id="microphone-level" min="0" max="1" value="0"></meter>
+        </div>
+        <p id="composer-status" role="status">Enter to send · Shift + Enter for a new line</p>
+      </footer>
+    </section>
+
+    <section class="page" id="page-leave" aria-labelledby="leave-title" hidden><div class="page-inner">
+      <div class="page-heading"><div><h1 id="leave-title">My leave</h1><p>Track your balance and past leave.</p></div><a class="button" href="#knowledge/leave-and-holidays-1">Read leave policy ↗</a></div>
+      <div id="leave-balances" class="metric-grid"></div>
+      <div class="card"><h2>Leave history</h2><div id="leave-history"></div></div>
+    </div></section>
+
+    <section class="page" id="page-assets" aria-labelledby="assets-title" hidden><div class="page-inner">
+      <div class="page-heading"><div><h1 id="assets-title">My assets</h1><p>Equipment assigned to your demo profile.</p></div><a class="button" href="#knowledge/hardware-and-software-2">Device support ↗</a></div>
+      <div id="asset-list" class="metric-grid"></div>
+    </div></section>
+
+    <section class="page" id="page-tickets" aria-labelledby="tickets-title" hidden><div class="page-inner">
+      <div class="page-heading"><div><h1 id="tickets-title">Support tickets</h1><p>Track your requests to HR and IT.</p></div><button class="primary" id="new-ticket" type="button">＋ New ticket</button></div>
+      <p class="data-status" id="ticket-notice" role="status"></p>
+      <div class="card"><div class="card-heading"><h2>Your tickets</h2><label for="ticket-filter">Status</label><select id="ticket-filter"><option value="all">All</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="closed">Closed</option></select></div><div id="ticket-list"></div></div>
+    </div></section>
+
+    <section class="page" id="page-knowledge" aria-labelledby="knowledge-title" hidden><div class="page-inner">
+      <div class="page-heading"><div><h1 id="knowledge-title">Knowledge base</h1><p>Browse the policies behind ResolveAI’s answers.</p></div></div>
+      <div class="knowledge-toolbar"><label class="sr-only" for="policy-search">Search policies</label><input type="search" id="policy-search" placeholder="Search policies or topics…"><span id="policy-count" role="status"></span></div>
+      <div id="policy-list" class="policy-list"></div>
+    </div></section>
+
+    <section class="page" id="page-settings" aria-labelledby="settings-title" hidden><div class="page-inner">
+      <div class="page-heading"><div><h1 id="settings-title">Settings</h1><p>Preferences for this browser.</p></div></div>
+      <div class="card settings-card">
+        <h2>Assistant preferences</h2>
+        <label class="setting-row" for="auto-voice"><span><strong>Read replies aloud</strong><small>Play assistant answers automatically.</small></span><input type="checkbox" id="auto-voice"></label>
+        <label class="setting-row" for="appearance"><span><strong>Appearance</strong><small>Choose a workspace theme.</small></span><select id="appearance"><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select></label>
       </div>
-      <p id="composer-status" role="status">Enter to send · Shift + Enter for a new line</p>
-    </footer>
+      <div class="card settings-card"><h2>My profile</h2><div id="settings-profile"></div></div>
+      <button class="button" id="sign-out" type="button">Sign out</button>
+      <p class="data-status" id="sign-out-status" role="status"></p>
+    </div></section>
   </main>
+
+  <dialog id="ticket-dialog" aria-labelledby="ticket-title">
+    <form id="ticket-form" class="ticket-form">
+      <h2 id="ticket-title">New support ticket</h2>
+      <div class="form-columns">
+        <label>Category<select name="category"><option>IT</option><option>HR</option></select></label>
+        <label>Priority<select name="priority"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label>
+      </div>
+      <label id="ticket-topic-field">Issue type<select name="topic"><option>General</option><option>Hardware</option><option>Network</option><option>Software</option><option>Accounts</option></select></label>
+      <label>Subject<input name="subject" maxlength="100" required></label>
+      <label>Description<textarea name="description" rows="4" maxlength="2000" required></textarea></label>
+      <p id="ticket-status" role="status"></p>
+      <div class="dialog-actions"><button id="cancel-ticket" class="button" type="button">Cancel</button><button id="confirm-ticket" class="primary" type="submit">Confirm and submit</button></div>
+    </form>
+  </dialog>
 </body>
 </html>

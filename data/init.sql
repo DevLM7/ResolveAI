@@ -66,3 +66,6 @@ GRANT SELECT (employee_id, leave_type, entitlement, used) ON leave_balances TO r
 GRANT INSERT (employee_id, category, subject, description) ON support_tickets TO resolveai_mcp;
 GRANT SELECT (ticket_id, category, status, created_at) ON support_tickets TO resolveai_mcp;
 COMMIT;
+
+\ir migrations/workspace.sql
+\ir migrations/accounts.sql
