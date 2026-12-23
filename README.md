@@ -8,7 +8,7 @@ The workroom brings together assistant access, recent activity, and shortcuts to
 
 [Open ResolveAI on Render](https://resolveai-74um.onrender.com/). The hosted demo uses cited handbook search, the real PostgreSQL-backed MCP server, and fictional employee data. The local setup below can enable semantic retrieval with model credentials. Render’s free web service can take a moment to wake up. The current free demo database is scheduled to expire on January 21, 2027.
 
-The hosted deployment passed the database health check, the original ten scenarios below, and two VPN paraphrases. The workroom and account flows were verified locally. For an existing hosted database, apply the workspace and accounts migrations as the database owner, then set `AUTH_DB_PASSWORD` in the service environment before deploying.
+The hosted workroom supports account creation, sign-in, and the shared fictional demo. Browser verification covered signup, returning-account sign-in, sign-out, demo access, and the cited hybrid work answer. For an existing hosted database, apply the workspace and accounts migrations as the database owner, then set `AUTH_DB_PASSWORD` in the service environment before deploying.
 
 ## Run locally
 
